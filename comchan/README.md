@@ -1,6 +1,5 @@
 # ComChan 
 
-- [`ppt_topics.md`](./ppt_topics.md)
 - [`presentation.md`](./presentation.md)
 - [`present.sh`](./present.sh)
 
