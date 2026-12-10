@@ -163,13 +163,18 @@ rhai                (External Scripting support)
 Concurrency Model
 ---
 
+
 ```mermaid +render +width:100%
-flowchart LR
+flowchart TD
     A[Serial Reader] --> B[Channel]
     B --> C[Main Event Loop]
     C --> D[UI]
     C --> E[Plotter]
     C --> F[Logger]
+    G[ComChan API] --> H[Rhai Script]
+    D --> G
+    E --> G
+    F --> G
 ```
 
 <!--end_slide-->
@@ -205,6 +210,10 @@ Building the Terminal Experience
 - **3D Wireframes**: `ratatui_wireframe` (Custom crate)
 - **3D objects**: `ratatui_ratty` crate with the `ratty` terminal.
 - **Zephyr shell**: Native `CTRL+L` support and UART shell support
+
+<!--new_lines: 2-->
+
+![image:width:50%](./assets/rhai-logo.png)
 
 <!--column: 1-->
 <!--alignment: center-->
