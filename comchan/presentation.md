@@ -33,7 +33,8 @@ What is ComChan
 1. Terminal-first serial monitor written in Rust.
 2. Designed for Embedded Engineers who love the terminal more than the Arduino IDE or VSCode (PlatformIO).
 3. Logging, Plotting, Replay, Telemetry (3D) and dual view.
-4. Works with UART, `defmt` and BLE.
+4. Rhai Scripting
+5. Works with UART, `defmt` and BLE.
 
 
 ![image:width:30%](./assets/rat-noted.gif)
@@ -98,6 +99,7 @@ Why I built ComChan
 2. Fast
 3. Reliable
 4. Config-file based workflow
+5. Rhai Scripting support (Write, or read serial logs from a script allowing for automation)
 
 <!--new_lines: 1-->
 
@@ -130,6 +132,7 @@ Why Rust ?
 1. Memory Safety
 2. Concurrency is easy
 3. Excellent libraries for creating CLI (`clap`, `clap_complete`) and TUI (`ratatui`) applications.
+4. `rhai` is built to be used with Rust.
 
 ## Major Crates
 ```text
@@ -141,6 +144,7 @@ crossterm           (Backend)
 plotters            (SVG Export)
 ratatui_ratty       (For 3D Telemetry)
 ratatui_wireframe   (Custom crate for 3D wireframes)
+rhai                (External Scripting support)
 ```
 
 ## Goals 
@@ -149,6 +153,7 @@ ratatui_wireframe   (Custom crate for 3D wireframes)
 <!--column: 0-->
 - High Throughput
 - Low Latency
+- Scriptable
 
 <!--column: 1-->
 - No UI freeze
@@ -175,15 +180,15 @@ How I improved performance in some aspects
 <!--alignment: center-->
 <!--new_lines: 3-->
 
-| Problems | Solution |
-| ---------- | ------------ |
-| Large Logs | Ring Buffers |
-|            |              |
+| Problems   | Solution                       |
+| ---------- | ------------------------------ |
+| Large Logs | Ring Buffers                   |
+|            |                                |
 | Excess allocations and cloning | `Cow<str>` |
-|            |              |
-| Slow redraws | Incremental Rendering |
-|            |              |
-| Blocking operations | Worker Threads |
+|            |                                |
+| Slow redraws | Incremental Rendering        |
+|            |                                |
+| Blocking operations | Worker Threads        |
 
 
 <!--end_slide-->
@@ -220,6 +225,7 @@ Power Users and Productivity
 - **TOML-Based config**: Setup once, run anywhere. Can also be added to dotfiles for a reproducible setup.
 - **Recovery**: Restarts the session even if the hardware is disconnected and re-connected.
 - **Session Replay**: Replay previous sessions with the exact timing using `.log` or `.csv` files of the previous session.
+- **Rhai Scripting**: Use `rhai` to create scripts which uses the `comchan` scripting API. This can be used for automating tasks like Serial Write or read.
 
 <!--column: 1-->
 
@@ -257,7 +263,7 @@ Well, using the `--simulate` flag generates mock sensor data, allowing users to 
 
 <!--end_slide-->
 
-Advanced and Experimental (But still very usable)
+Advanced 
 ---
 
 ## 3D Telemetry
@@ -269,6 +275,57 @@ Advanced and Experimental (But still very usable)
 
 
 ![image:width:100%](./assets/crab-rave.gif)
+
+<!--end_slide-->
+
+## Scripting
+
+- **Rhai** Scripting allows users to write external scripts that can communicate with an existing `comchan` session and do things like Serial Writes, or Data Transformation without having to change the Embedded Code.
+- **Powered by Rhai**: An Embedded Scripting Language and engine for Rust.
+
+
+Run using this command:
+
+```bash
+comchan --script telemetry.rhai
+```
+
+<!--end_slide-->
+
+```rust
+// telemetry.rhai
+fn on_start() {
+    this.fan_on = false;
+    comchan::log("telemetry.rhai loaded");
+}
+
+fn on_serial(line) {
+    if !line.starts_with("Temperature:") { return; }
+    let fields = line.split(",")[0].split(":");
+    if fields.len() < 2 { return; }
+
+    let raw = fields[1];
+    raw.trim();
+
+    let temp = 0.0;
+    try {
+        temp = parse_float(raw);
+    } catch {
+        return;
+    }
+    comchan::plot("temp_c", temp);
+
+    if temp > 40.0 && !this.fan_on {
+        this.fan_on = true;
+        comchan::log("too hot: " + temp);
+        comchan::write("FAN:ON\n");
+    } else if temp < 35.0 && this.fan_on {
+        this.fan_on = false;
+        comchan::log("cooled down: " + temp);
+        comchan::write("FAN:OFF\n");
+    }
+}
+```
 
 <!--end_slide-->
 
@@ -302,7 +359,7 @@ f.render_widget(wireframe, layout);
 
 <!--end_slide-->
 
-Wrfm File format
+Wrfm (V2) File format
 ---
 
 This is a custom file format defined to render braille 3D wireframes in the terminal using `ratatui_wireframe` crate. 
@@ -310,10 +367,14 @@ This is a custom file format defined to render braille 3D wireframes in the term
 ## Example `wrfm` file 
 
 ```obj +line_numbers
-v 0 1 0     # Vertices
+wrfm 2
+vertices 3   edges 2
+
+v 0 1 0
 v -1 0 0
 v 1 0 0
-e 0 1       # Edges
+
+e 0 1
 e 0 2
 ```
 
@@ -346,12 +407,15 @@ Links and Mentions
 2. **Wiki**:                      https://github.com/Vaishnav-Sabari-Girish/ComChan/wiki
 3. **Blog Post**:                 https://blog.vaishnavs.is-a.dev/comchan
 4. **Ratty Terminal Emulator**:   https://github.com/orhun/ratty
+5. **Wrfm**:                      https://github.com/lenitain/wireforge/tree/main/crates/wrfm
 
 <!--new_lines: 2--> 
 
 ## Mentions 
 
 1. [Orhun Parmaksiz](https://github.com/orhun): Current maintainer of `ratatui` and developer of the `ratty` terminal emulator.
+2. [lenitain](https://github.com/lenitain): Current Maintainer of `wrfm` file format.
+3. [Rhai](https://rhai.rs): Embedded Scripting Language and Engine for Rust
 
 ![image:width:100%](./assets/rat-alien-dance.gif)
 
