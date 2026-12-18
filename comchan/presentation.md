@@ -33,7 +33,7 @@ What is ComChan
 1. Terminal-first serial monitor written in Rust.
 2. Designed for Embedded Engineers who love the terminal more than the Arduino IDE or VSCode (PlatformIO).
 3. Logging, Plotting, Replay, Telemetry (3D) and dual view.
-4. Rhai Scripting
+4. Rhai/Lua Scripting
 5. Works with UART, `defmt` and BLE.
 
 
@@ -99,7 +99,7 @@ Why I built ComChan
 2. Fast
 3. Reliable
 4. Config-file based workflow
-5. Rhai Scripting support (Write, or read serial logs from a script allowing for automation)
+5. Rhai/Lua Scripting support (Write, or read serial logs from a script allowing for automation)
 
 <!--new_lines: 1-->
 
@@ -144,7 +144,8 @@ crossterm           (Backend)
 plotters            (SVG Export)
 ratatui_ratty       (For 3D Telemetry)
 ratatui_wireframe   (Custom crate for 3D wireframes)
-rhai                (External Scripting support)
+rhai                (External Scripting support - Rhai)
+mlua                (External Scripting support - Lua (5.4))
 ```
 
 ## Goals 
@@ -171,7 +172,7 @@ flowchart TD
     C --> D[UI]
     C --> E[Plotter]
     C --> F[Logger]
-    G[ComChan API] --> H[Rhai Script]
+    G[ComChan API] --> H[Rhai/Lua Script]
     D --> G
     E --> G
     F --> G
@@ -201,26 +202,28 @@ How I improved performance in some aspects
 Building the Terminal Experience
 ---
 
-<!--column_layout: [1, 1]-->
+<!--column_layout: [2, 1]-->
 <!--column: 0-->
-<!--new_lines: 5-->
+<!--new_lines: 1-->
 
+![image:width:40%](./assets/rhai-logo.png)
+<!--new_lines: 1-->
 - **`ratatui`**: Responsive, dynamic layouts and plots
 - **Data Views**: `pretty_hex` (Hex view)
 - **3D Wireframes**: `ratatui_wireframe` (Custom crate)
 - **3D objects**: `ratatui_ratty` crate with the `ratty` terminal.
 - **Zephyr shell**: Native `CTRL+L` support and UART shell support
 
-<!--new_lines: 2-->
+<!--new_lines: 1-->
 
-![image:width:50%](./assets/rhai-logo.png)
+![image:width:100%](./assets/lua-logo.png)
 
 <!--column: 1-->
 <!--alignment: center-->
 
-![image:width:50%](./assets/ratatui-spin.gif)
+![image:width:100%](./assets/ratatui-spin.gif)
 
-![image:width:50%](./assets/ratty-logo.gif)
+![image:width:100%](./assets/ratty-logo.gif)
 
 <!--end_slide-->
 
@@ -235,6 +238,7 @@ Power Users and Productivity
 - **Recovery**: Restarts the session even if the hardware is disconnected and re-connected.
 - **Session Replay**: Replay previous sessions with the exact timing using `.log` or `.csv` files of the previous session.
 - **Rhai Scripting**: Use `rhai` to create scripts which uses the `comchan` scripting API. This can be used for automating tasks like Serial Write or read.
+- **Lua Scripting**: Use `lua` (5.4) to create scripts which uses the `comchan` scripting API. This can be used for automating tasks like Serial Write or read.
 
 <!--column: 1-->
 
@@ -291,12 +295,17 @@ Advanced
 
 - **Rhai** Scripting allows users to write external scripts that can communicate with an existing `comchan` session and do things like Serial Writes, or Data Transformation without having to change the Embedded Code.
 - **Powered by Rhai**: An Embedded Scripting Language and engine for Rust.
-
+- **Lua** Scripting allows users to write external scripts that can communicate with an existing `comchan` session and do things like Serial Writes, or Data Transformation without having to change the Embedded Code.
+- **Powered by Lua**: Lua is a powerful, efficient, lightweight, embeddable scripting language.
 
 Run using this command:
 
 ```bash
+# Rhai Script
 comchan --script telemetry.rhai
+
+# Lua Script
+comchan --script telemetry.lua
 ```
 
 <!--end_slide-->
@@ -334,6 +343,37 @@ fn on_serial(line) {
         comchan::write("FAN:OFF\n");
     }
 }
+```
+
+<!--end_slide-->
+
+```lua
+-- telemetry.lua
+local fan_on = false
+
+function on_start()
+	comchan.log("telemetry.lua loaded")
+end
+
+function on_serial(line)
+	local raw = line:match("^Temperature:([^,]*)")
+	local temp = raw and tonumber(raw)
+	if not temp or temp ~= temp or temp == math.huge or temp == -math.huge then
+		return
+	end
+
+	comchan.plot("temp_c", temp)
+
+	if temp > 40.0 and not fan_on then
+		fan_on = true
+		comchan.log("too hot: " .. temp)
+		comchan.write("FAN:ON\n")
+	elseif temp < 35.0 and fan_on then
+		fan_on = false
+		comchan.log("cooled down: " .. temp)
+		comchan.write("FAN:OFF\n")
+	end
+end
 ```
 
 <!--end_slide-->
@@ -425,6 +465,7 @@ Links and Mentions
 1. [Orhun Parmaksiz](https://github.com/orhun): Current maintainer of `ratatui` and developer of the `ratty` terminal emulator.
 2. [lenitain](https://github.com/lenitain): Current Maintainer of `wrfm` file format.
 3. [Rhai](https://rhai.rs): Embedded Scripting Language and Engine for Rust
+4. [Lua](https://www.lua.org/about.html): A lightweight, powerful, efficient, embeddable, Scriptable language.
 
 ![image:width:100%](./assets/rat-alien-dance.gif)
 
